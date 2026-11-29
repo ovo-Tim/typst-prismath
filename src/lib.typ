@@ -1,7 +1,38 @@
+#let _equation-with-body(equation, body) = math.equation(
+  body,
+  block: equation.block,
+  ..if equation.has("number-align") { (number-align: equation.number-align) },
+  ..if equation.has("numbering") { (numbering: equation.numbering) },
+  ..if equation.has("supplement") { (supplement: equation.supplement) },
+)
+
+#let _contains-round(value) = {
+  if type(value) == content {
+    if value.has("text") and value.text in ("(", ")") { return true }
+    for child in value.fields().values() {
+      if _contains-round(child) { return true }
+    }
+  } else if type(value) == array {
+    for child in value {
+      if _contains-round(child) { return true }
+    }
+  } else if type(value) == dictionary {
+    for child in value.values() {
+      if _contains-round(child) { return true }
+    }
+  }
+  false
+}
+
 #let colorize-equation(equation, bracket-colors: (red, green, blue)) = {
   let sequence-func = ($ a + b $).body.func()
   let process-math(elem, depth, process-sequence) = {
-    if elem.func() == math.accent {
+    if elem.func() == sequence-func {
+      process-sequence(elem, depth)
+    } else if elem.func() == math.equation {
+      let result = process-sequence(elem.body, depth)
+      (body: _equation-with-body(elem, result.body), depth: result.depth)
+    } else if elem.func() == math.accent {
       let base = process-sequence(elem.base, depth).body
       (
         body: math.accent(
@@ -63,7 +94,19 @@
         depth: depth,
       )
     } else if elem.func() == math.lr {
-      let result = process-sequence(elem.body, depth)
+      let body = elem.body
+      if depth == 0 and body.has("children") {
+        let children = body.children
+        if (
+          children.len() >= 2
+          and children.first().has("text") and children.first().text == "("
+          and children.last().has("text") and children.last().text == ")"
+          and not children.slice(1, -1).any(_contains-round)
+        ) {
+          return (body: elem, depth: depth)
+        }
+      }
+      let result = process-sequence(body, depth)
       (
         body: math.lr(
           result.body,
@@ -168,12 +211,19 @@
     }
   }
   let processed-body = process-sequence(equation.body, 0).body
-  let processed-equation = math.equation(
-    processed-body,
-    block: equation.block,
-    ..if equation.has("number-align") { (number-align: equation.number-align) },
-    ..if equation.has("numbering") { (numbering: equation.numbering) },
-    ..if equation.has("supplement") { (supplement: equation.supplement) },
-  )
-  processed-equation
+  _equation-with-body(equation, processed-body)
+}
+
+// Marks equations already processed so that a global
+// `show math.equation: show-colorized-equation` rule cannot match
+// its own output and recurse forever.
+#let _processed-marker = "prismath:processed"
+
+#let show-colorized-equation(equation, bracket-colors: (red, green, blue)) = {
+  let body = equation.body
+  if body.has("children") and body.children.first() == metadata(_processed-marker) {
+    return equation
+  }
+  let colored = colorize-equation(equation, bracket-colors: bracket-colors)
+  _equation-with-body(equation, metadata(_processed-marker) + colored.body)
 }

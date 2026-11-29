@@ -23,13 +23,13 @@
 
 #let test-single-pair() = {
   let actual = colorize-equation($ (x) $, bracket-colors: colors)
-  let expected = equation(round(($ x $).body, red))
+  let expected = $ (x) $
   assert.eq(actual, expected)
 }
 
 #let test-empty-pair() = {
   let actual = colorize-equation($ () $, bracket-colors: colors)
-  let expected = equation(round([], red))
+  let expected = $ () $
   assert.eq(actual, expected)
 }
 
@@ -60,15 +60,22 @@
 
 #let test-sibling-pairs() = {
   let actual = colorize-equation($ (a)+(b) $, bracket-colors: colors)
+  let expected = $ (a)+(b) $
+  assert.eq(actual, expected)
+}
+
+#let test-mixed-single-and-nested() = {
+  let actual = colorize-equation($ (a)+((b))+(c) $, bracket-colors: colors)
   let expected = equation(
-    round(($a$).body, red) + plus + round(($b$).body, red),
+    ($ (a) $).body + plus + round(round(($ b $).body, green), red)
+      + plus + ($ (c) $).body,
   )
   assert.eq(actual, expected)
 }
 
 #let test-square-does-not-increase-depth() = {
   let actual = colorize-equation($ [(x)] $, bracket-colors: colors)
-  let expected = equation(square(round(($x$).body, red)))
+  let expected = $ [(x)] $
   assert.eq(actual, expected)
 }
 
@@ -76,7 +83,7 @@
   let actual = colorize-equation($ frac((a), ((b))) $, bracket-colors: colors)
   let expected = equation(
     math.frac(
-      round(($a$).body, red),
+      ($ (a) $).body,
       round(round(($b$).body, green), red),
     ),
   )
@@ -87,7 +94,7 @@
   let actual = colorize-equation($ root((n), ((x))) $, bracket-colors: colors)
   let expected = equation(
     math.root(
-      round(($n$).body, red),
+      ($ (n) $).body,
       round(round(($x$).body, green), red),
     ),
   )
